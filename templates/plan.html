@@ -9,12 +9,14 @@
 {% set ns = namespace(save=0, extra=0) %}
 {% for l in F.loans if F.restr_on(l) and F.r48ok(l) and l.bal > 0 %}{% set c = F.cmp48(l) %}{% set ns.save = ns.save + c.save %}{% set ns.extra = ns.extra + c.extra %}{% endfor %}
 {% set cash2 = cash1 + ns.save %}
+<div id="plan-top">
 <section class="hero hsec"><h1>Өрөөс гарах төлөвлөгөө</h1><div class="sub">Бүх зээлээ хаах хугацаа</div>
   <div class="hbig" style="color:var(--gold)">{{ full.free|when if full.free else '5 жилд багтахгүй' }}</div>
   <div class="kpis"><div class="kpi"><span>Өөрчлөлтгүй бол</span><b class="s">{{ base.free|when if base.free else '5 жилд багтахгүй' }}</b></div><div class="kpi"><span>Хүүгийн хэмнэлт</span><b class="s" style="color:#8fe0b5">{{ [base.ti - full.ti, 0]|max|fmtk }}</b></div></div>
 </section>
 <div class="kpis k1"><div class="kpi"><span>Сарын үлдэгдэл: одоо → төлөвлөгөөгөөр</span><b class="s"><span class="{{ 'neg' if m.cash < 0 else 'pos' }}">{{ m.cash|fmts }}</span> → <span class="{{ 'neg' if cash2 < 0 else 'pos' }}">{{ cash2|fmts }}</span></b></div></div>
 <div class="pan" style="font-size:14px">Өөрчлөлтгүй бол 2 жилийн дараа өр <b class="num neg">{{ base.ser[24].d|fmtk }}</b> үлдэнэ. Төлөвлөгөөгөөр нийт хүү <b class="num">{{ full.ti|fmtk }}</b>.</div>
+</div>
 
 <div class="step" id="s1"><div class="steplab">Алхам 1 · үнэгүй</div><h2>Зарлагаа цэгцлэх</h2>
   <form method="post">{{ csrf() }}<input type="hidden" name="anchor" value="s1">
@@ -28,22 +30,63 @@
   {% if cash1 < 0 %}<p class="note">Зөвхөн зарлага танах хангалтгүй тул 2-р алхмыг үзээрэй.</p>{% endif %}
 </div>
 
-<div class="step" id="s2"><div class="steplab">Алхам 2 · нийт хүү нэмэгдэнэ</div><h2>{{ L.restr_months|int }} сарын бүтцийн өөрчлөлт</h2>
-  <form method="post" data-autosubmit>{{ csrf() }}<input type="hidden" name="restr_form" value="1"><input type="hidden" name="anchor" value="s2">
+<div class="step" id="s2"><div class="steplab">Алхам 2 · сонголттой</div><h2>Сарын төлбөрөө бууруулах</h2>
+  <p class="r2-lead">Банкнаас зээлийнхээ хугацааг <b>{{ L.restr_months|int }} сар</b> болгож сунгахыг хүсэх боломжтой (бүтцийн өөрчлөлт).</p>
+  <div class="r2-how" aria-label="Бүтцийн өөрчлөлт гэж юу вэ">
+    <div class="good"><i>↓</i><b>Сарын төлбөр</b><span>буурна</span></div>
+    <div><i>⟷</i><b>Хугацаа</b><span>{{ L.restr_months|int }} сар болж уртсана</span></div>
+    <div class="bad"><i>↑</i><b>Нийт хүү</b><span>нэмэгдэнэ</span></div>
+  </div>
+
+  {% set gap = [0 - cash1, 0]|max %}
+  <div class="r2-need {{ 'need' if gap > 0 else 'ok' }}" id="r2need" data-gap="{{ gap|round|int }}">
+    {% if gap > 0 %}
+      <b>Танд хэрэгтэй байж магадгүй.</b> 1-р алхмын дараа ч сард <b class="num neg">{{ gap|fmtk }}</b> дутаж байна. Доороос зээл сонгож энэ дутагдлыг нөхөөрэй.
+      <div class="r2-meter"><i id="r2bar" style="width:{{ [100, (ns.save / gap * 100) if gap else 0]|min|round }}%"></i></div>
+      <div class="r2-mlab"><span>Нөхсөн: <b class="num" id="r2cov">{{ [ns.save, gap]|min|fmtk }}</b></span><span>Дутагдал: <b class="num">{{ gap|fmtk }}</b></span></div>
+      <p class="r2-st" id="r2st" hidden>✓ Сонгосон зээлүүдээр сарын дутагдал нөхөгдөж байна.</p>
+    {% else %}
+      <b>Танд заавал хэрэггүй.</b> 1-р алхмаар сарын мөнгө хүрэлцэж байна. Сунгавал нийт хүү нэмэгдэх тул хэвийн төлж чадаж байвал сунгахгүй байх нь ашигтай.
+    {% endif %}
+  </div>
+
+  <form method="post" id="r2form">{{ csrf() }}<input type="hidden" name="restr_form" value="1"><input type="hidden" name="anchor" value="s2">
     {% if show_letter %}<input type="hidden" name="letter" value="1">{% endif %}
-    {% for l in F.loans if F.r48ok(l) and l.bal > 0 %}{% set c = F.cmp48(l) %}{% set T = F.t(l) %}
-    <label class="tog"><input type="checkbox" name="r{{ l.id }}" {{ 'checked' if F.restr_on(l) }}><div style="flex:1"><b>{{ l.lender }}</b> <span class="sub">· {{ T.title }}{{ ' · тодруулах' if T.r48 == 'ask' }}</span>
-      <div class="cmp"><span></span><span>Одоо</span><span>{{ L.restr_months|int }} сар</span><div>Сарын төлбөр</div><b class="num">{{ l.pay|fmtk }}</b><b class="num">{{ c.p|fmtk }}</b><div>Нийт хүү</div><b class="num">{{ c.now|fmtk }}</b><b class="num">{{ c.nw|fmtk }}</b></div></div></label>
+    {% set rl = [] %}{% for l in F.loans if F.r48ok(l) and l.bal > 0 %}{% set _ = rl.append({'l': l, 'c': F.cmp48(l)}) %}{% endfor %}
+    {% for o in rl|sort(attribute='c.save', reverse=True) %}{% set l, c = o.l, o.c %}{% set T = F.t(l) %}{% set helps = c.save > 0 %}
+    <label class="rl {{ 'on' if F.restr_on(l) }} {{ 'no' if not helps }}" data-save="{{ c.save|round|int }}" data-extra="{{ c.extra|round|int }}">
+      <div class="rl-h">
+        <span class="rl-t"><b>{{ l.lender }}</b><span>{{ T.title }}{{ ' · банкнаас тодруулна' if T.r48 == 'ask' }}</span></span>
+        <span class="sw"><input type="checkbox" name="r{{ l.id }}" {{ 'checked' if F.restr_on(l) }} {{ 'disabled' if not helps and not F.restr_on(l) }} aria-label="{{ l.lender }}: {{ L.restr_months|int }} сар болгож сунгах"><i></i></span>
+      </div>
+      {% if helps %}
+      <div class="rl-bars">
+        <div><span>Одоо</span><i style="width:100%"></i><b class="num">{{ l.pay|fmtk }}</b></div>
+        <div class="new"><span>Сунгавал</span><i style="width:{{ [100, c.p / l.pay * 100]|min|round if l.pay else 0 }}%"></i><b class="num">{{ c.p|fmtk }}</b></div>
+      </div>
+      <div class="rl-f"><span class="chip ok">Сард −{{ c.save|fmtk }}</span><span class="rl-x">Нийт хүү <b class="num neg">+{{ [c.extra, 0]|max|fmtk }}</b></span></div>
+      {% else %}
+      <p class="rl-no">Энэ зээлийн хугацаа аль хэдийн урт тул сунгахад сарын төлбөр буурахгүй.</p>
+      {% endif %}
+    </label>
     {% else %}<p class="sub">Бүтцийн өөрчлөлт хийх боломжтой зээл алга.</p>{% endfor %}
+    <noscript><button class="btn">Хадгалах</button></noscript>
   </form>
-  <div class="row" style="font-size:14px;margin-top:6px"><span>Сард чөлөөлөгдөх</span><b class="num pos">+{{ ns.save|fmtk }}</b></div>
-  <div class="row" style="font-size:14px"><span>Нийт хүү нэмэгдэх</span><b class="num neg">+{{ ns.extra|fmtk }}</b></div>
-  <p class="note">Хэвийн төлж чадаж байвал сунгах хэрэггүй. Шийдвэрийг банк гаргана.</p>
+
+  <div class="r2-sum" id="r2sum" aria-live="polite">
+    <div><span>Сонгосон</span><b><span id="r2n">0</span> зээл</b></div>
+    <div><span>Сард чөлөөлөгдөх</span><b class="num pos" id="r2save">+{{ ns.save|fmtk }}</b></div>
+    <div><span>Нийт хүү нэмэгдэх</span><b class="num neg" id="r2extra">+{{ ns.extra|fmtk }}</b></div>
+    <div><span>Сарын үлдэгдэл</span><b class="num" id="r2cash" data-base="{{ cash1|round|int }}">{{ cash2|fmts }}</b></div>
+  </div>
+  <p class="note">Шийдвэрийг банк гаргана. Тэнцвэр шинэ зээл санал болгохгүй.</p>
+  <div id="letterBox">
   {% if show_letter %}
     <a class="btn" href="{{ url_for('plan') }}#s2">Хүсэлтийн загварыг хаах</a>
     <pre class="letter" id="letterTxt">{{ F.letter() }}</pre>
     <button class="btn sm" type="button" onclick="copyText('letterTxt', this)" style="margin-top:8px">Хуулах</button>
   {% else %}<a class="btn" href="{{ url_for('plan', letter=1) }}#s2">Банкинд өгөх хүсэлтийн загвар</a>{% endif %}
+  </div>
 </div>
 
 <div class="step" id="s3"><div class="steplab">Алхам 3 · илүү мөнгөөр өр хаах</div><h2>Өр хаах дараалал</h2>

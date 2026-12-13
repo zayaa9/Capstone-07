@@ -1,0 +1,77 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf, del_btn, status with context %}
+{% block title %}Зөвлөгөө{% endblock %}
+{% block content %}
+<h1>💡 Зөвлөгөө</h1>
+<p class="muted">Аппын «Зөвлөгөө» цэс (<a href="{{ url_for('advice_home') }}" target="_blank">/advice</a>): өдрийн зөвлөгөө, гарын авлага, мэдээ. Мэдээлэл, хүү, журам өөрчлөгддөг тул сар бүр шалгаарай.</p>
+
+<section class="card">
+  <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">📚 Гарын авлага ({{ guides|length }})</h2>
+    <a class="btn sm primary" href="{{ url_for('admin.advice_guide_edit') }}">+ Шинэ гарын авлага</a></div>
+  <table>
+    <tr><th>#</th><th>Түлхүүр</th><th>Ангилал</th><th>Гарчиг</th><th>Мин</th><th>Төлөв</th><th></th></tr>
+    {% for k, g in guides.items() %}
+    <tr><td>{{ g.sort }}</td><td class="mono">{{ k }}</td><td>{{ cats.get(g.cat, {}).get('name', g.cat) }}</td><td>{{ g.title }}</td><td>{{ g.minutes }}</td>
+      <td>{{ status(g.active) }}</td>
+      <td class="actions"><a class="btn sm" href="{{ url_for('admin.advice_guide_edit', key=k) }}">Засах</a>{{ del_btn(url_for('admin.advice_guide_delete', key=k), 'Энэ гарын авлага') }}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+
+<section class="card">
+  <h2>🗂️ Ангилал</h2>
+  <p class="muted small">Хавтангийн өнгө <code>#RRGGBB</code>. Гарын авлагагүй ангилал апп дээр харагдахгүй. Дүрс нь түлхүүрээр (budget, loan, app, bnpl, debt, scam), бусад нь ерөнхий дүрс.</p>
+  <table>
+    <tr><th>#</th><th>Түлхүүр</th><th>Нэр</th><th>Тайлбар</th><th>Дэвсгэр</th><th>Дүрс</th><th></th></tr>
+    {% for k, c in cats.items() %}{% set fid = 'c_' ~ k %}
+    <tr><td><input form="{{ fid }}" type="number" name="sort" value="{{ c.sort }}" style="width:60px"></td>
+      <td class="mono">{{ k }}</td>
+      <td><input form="{{ fid }}" name="name" value="{{ c.name }}"></td>
+      <td><input form="{{ fid }}" name="subtitle" value="{{ c.subtitle }}"></td>
+      <td><input form="{{ fid }}" type="color" name="tile_bg" value="{{ c.bg }}"></td>
+      <td><input form="{{ fid }}" type="color" name="tile_fg" value="{{ c.fg }}"></td>
+      <td class="actions"><form id="{{ fid }}" method="post" class="inline">{{ csrf() }}<input type="hidden" name="what" value="cat"><input type="hidden" name="key" value="{{ k }}"><button class="btn sm">Хадгалах</button></form>{{ del_btn(url_for('admin.advice_cat_delete', key=k), 'Энэ ангилал') }}</td></tr>
+    {% endfor %}
+    <tr><td><input form="cnew" type="number" name="sort" value="{{ cats|length }}" style="width:60px"></td>
+      <td><input form="cnew" name="key" placeholder="түлхүүр" class="mono"></td>
+      <td><input form="cnew" name="name" placeholder="Нэр"></td>
+      <td><input form="cnew" name="subtitle" placeholder="Тайлбар"></td>
+      <td><input form="cnew" type="color" name="tile_bg" value="#E3F5EB"></td>
+      <td><input form="cnew" type="color" name="tile_fg" value="#0E6A40"></td>
+      <td class="actions"><form id="cnew" method="post" class="inline">{{ csrf() }}<input type="hidden" name="what" value="cat"><button class="btn sm primary">+ Нэмэх</button></form></td></tr>
+  </table>
+</section>
+
+<section class="card">
+  <h2>📰 Мэдээ ба шинэ дүрэм</h2>
+  <p class="muted small">Шошго нь огноо (2026.11.03) эсвэл үг. «Ташаа» шошго улбар шар өнгөөр харагдана. Холбоос зөвхөн http(s).</p>
+  <table>
+    <tr><th>#</th><th>Шошго</th><th>Гарчиг</th><th>Товч</th><th>Холбоос</th><th>Эх сурвалж</th><th>Төлөв</th><th></th></tr>
+    {% for n in news %}{% set fid = 'n' ~ n.id %}
+    <tr><td><input form="{{ fid }}" type="number" name="sort" value="{{ n.sort }}" style="width:60px"></td>
+      <td><input form="{{ fid }}" name="label" value="{{ n.label }}" style="width:110px"></td>
+      <td><input form="{{ fid }}" name="title" value="{{ n.title }}"></td>
+      <td><input form="{{ fid }}" name="summary" value="{{ n.summary }}"></td>
+      <td><input form="{{ fid }}" name="url" value="{{ n.url }}" class="mono"></td>
+      <td><input form="{{ fid }}" name="source" value="{{ n.source }}" style="width:100px"></td>
+      <td><label class="check"><input form="{{ fid }}" type="checkbox" name="active" {{ 'checked' if n.active }}> идэвхтэй</label></td>
+      <td class="actions"><form id="{{ fid }}" method="post" class="inline">{{ csrf() }}<input type="hidden" name="what" value="news"><input type="hidden" name="id" value="{{ n.id }}"><button class="btn sm">Хадгалах</button></form>{{ del_btn(url_for('admin.advice_news_delete', nid=n.id), 'Энэ мэдээ') }}</td></tr>
+    {% endfor %}
+    <tr><td><input form="nnew" type="number" name="sort" value="{{ news|length }}" style="width:60px"></td>
+      <td><input form="nnew" name="label" placeholder="2026.12.12" style="width:110px"></td>
+      <td><input form="nnew" name="title" placeholder="Гарчиг"></td>
+      <td><input form="nnew" name="summary" placeholder="Товч"></td>
+      <td><input form="nnew" name="url" placeholder="https://" class="mono"></td>
+      <td><input form="nnew" name="source" placeholder="ikon.mn" style="width:100px"></td><td></td>
+      <td class="actions"><form id="nnew" method="post" class="inline">{{ csrf() }}<input type="hidden" name="what" value="news"><input type="hidden" name="active" value="1"><button class="btn sm primary">+ Нэмэх</button></form></td></tr>
+  </table>
+</section>
+
+<form method="post" class="card form">
+  {{ csrf() }}<input type="hidden" name="what" value="tips">
+  <h2>☀️ Өдрийн зөвлөгөө ({{ tips|length }})</h2>
+  <p class="muted small">Мөр бүр нэг зөвлөгөө. Апп өдөр бүр нэгийг ээлжлэн харуулна (жилийн өдөр ÷ тоо).</p>
+  <textarea name="tips" rows="14">{{ tips|join('\n') }}</textarea>
+  <div class="form-actions"><button class="btn primary">Хадгалах</button></div>
+</form>
+{% endblock %}

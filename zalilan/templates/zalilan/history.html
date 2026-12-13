@@ -1,0 +1,21 @@
+{% extends 'zalilan/base.html' %}
+{% block title %}Шалгалтын түүх{% endblock %}
+{% block body %}
+{% from 'zalilan/_icons.html' import icon %}
+{% from 'zalilan/_scam.html' import history_item, empty_state, legend %}
+<div class="sc">
+  <a class="sc-back" href="{{ url_for('zalilan.shield') }}">{{ icon('back') }}Залилан шалгах</a>
+  <div class="row sc-hhead"><h1>Шалгалтын түүх</h1>
+    {% if hist %}<form method="post" action="{{ url_for('zalilan.shield_history_clear') }}" data-confirm="Шалгалтын түүхийг бүгдийг устгах уу?">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn sm">{{ icon('trash') }}Цэвэрлэх</button></form>{% endif %}</div>
+  {% if hist %}
+  <section class="card">
+    <ul class="sh-list">{% for h in hist %}{{ history_item(h, kinds, levels, csrf) }}{% endfor %}</ul>
+    <p class="note">Мөр дээр дарж дахин шалгана. Сүүлийн 100 шалгалт хадгалагдана; зөвхөн та харна.</p>
+  </section>
+  <section class="card">{{ legend(legend_items) }}</section>
+  {% else %}
+  <section class="card">{{ empty_state('Одоогоор шалгасан зүйл алга', 'Сэжигтэй дугаар, данс, холбоос эсвэл мессеж ирвэл энд шалгаарай — түүх нь энд хадгалагдана.', url_for('zalilan.shield'), 'Шалгаж эхлэх') }}</section>
+  {% endif %}
+</div>
+{% endblock %}

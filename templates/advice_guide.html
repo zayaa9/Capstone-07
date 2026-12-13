@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_advice.html" import cat_icon, block, chev %}
+{% block title %}{{ g.title }} · Зөвлөгөө{% endblock %}
+{% block content %}
+<div class="zv">
+<a class="back" href="{{ url_for('advice_cat', key=g.cat) }}">← {{ cat.name or 'Зөвлөгөө' }}</a>
+<article class="zv-art-body">
+  <div class="zv-hero" style="background:{{ cat.bg }}"><span class="zv-ti">{{ cat_icon(g.cat, cat.fg) }}</span>
+    <div><h1>{{ g.title }}</h1><p>{{ g.minutes }} минут унших</p></div></div>
+  {% if g.subtitle %}<p class="zv-lead">{{ g.subtitle }}</p>{% endif %}
+  {% for b in g.blocks %}{{ block(b, box_titles) }}{% endfor %}
+  {% set links = g.links|selectattr('url')|list %}
+  {% if links %}
+  <div class="zv-more"><h3>Дэлгэрэнгүй унших</h3>
+    {% for l in links %}{% if l.url|safe_url %}<a href="{{ l.url|safe_url }}" target="_blank" rel="noopener">{{ l.title }}<span aria-hidden="true">↗</span></a>{% endif %}{% endfor %}</div>
+  {% endif %}
+</article>
+{% if nxt %}<a class="zv-gc zv-next" href="{{ url_for('advice_guide', key=nxt.key) }}"><div><em>Дараагийн сэдэв</em><b>{{ nxt.title }}</b></div>{{ chev() }}</a>{% endif %}
+<p class="zv-disc">Ерөнхий санхүүгийн мэдээлэл бөгөөд хувь хүний мэргэжлийн зөвлөгөө биш.</p>
+</div>
+{% endblock %}

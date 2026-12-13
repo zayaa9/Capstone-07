@@ -1,0 +1,43 @@
+{% extends 'zalilan/base.html' %}
+{% block title %}Залилан мэдээлэх{% endblock %}
+{% block body %}
+{% from 'zalilan/_icons.html' import icon %}
+{% from 'zalilan/_scam.html' import illus %}
+<div class="sc">
+  <a class="sc-back" href="{{ url_for('zalilan.shield') }}">{{ icon('back') }}Залилан шалгах</a>
+{% if done %}
+  {# ================================================================ амжилтын дэлгэц #}
+  <section class="card sc-done">
+    {{ illus('thanks', 140) }}
+    <h1>Баярлалаа!</h1>
+    <p>{% if done == 'dup' %}Та энэ зүйлийг өмнө нь мэдээлсэн байна — таны мэдээлэл аль хэдийн бүртгэгдсэн.
+       {% else %}Таны мэдээлэл бүртгэгдлээ. Бусад хэрэглэгч {{ {'phone': 'энэ дугаарыг', 'account': 'энэ дансыг', 'link': 'энэ холбоосыг', 'social': 'энэ хаягийг'}.get(kind, 'үүнийг') }} шалгахад анхааруулга харагдана.{% endif %}</p>
+    <p class="sub">Мөнгө алдсан бол банкандаа даруй залгаж, цагдаагийн <a href="tel:102">102</a> дугаарт мэдэгдээрэй.</p>
+    <div class="btrow center"><a class="btn pri" href="{{ url_for('zalilan.shield') }}">Дахин шалгах</a><a class="btn" href="{{ url_for('zalilan.shield_history') }}">Түүх</a></div>
+  </section>
+{% else %}
+  {# ================================================================ 4. МЭДЭЭЛЭХ ФОРМ #}
+  <header class="sc-hero sm"><div><h1>Залилан мэдээлэх</h1><p>Таны мэдээлэл бусдыг залилангаас хамгаална.</p></div>{{ illus('magnifier', 80) }}</header>
+  <section class="card">
+    {% if not zl_user %}
+    <div class="sc-demo">{{ icon('lock') }}<span>Худал мэдээллээс сэргийлэхийн тулд мэдээлэхэд бүртгэл шаардлагатай.
+      {% if zl_login_url %}<a class="lnk" href="{{ zl_login_url }}">Нэвтрэх</a>{% endif %}</span></div>
+    {% endif %}
+    {% if err %}<p class="sc-err" role="alert">{{ icon('alert') }}{{ err }}</p>{% endif %}
+    <form method="post" class="srf" id="srform">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <fieldset><legend>Төрөл</legend>
+        <div class="chips sel">{% for k, t in kinds_r.items() %}
+          <label class="chipsel"><input type="radio" name="kind" value="{{ k }}" {{ 'checked' if kind == k }} required><span>{{ t }}</span></label>{% endfor %}</div>
+      </fieldset>
+      <label for="srt">Дугаар, данс эсвэл холбоос</label>
+      <input id="srt" name="target" type="text" value="{{ target }}" maxlength="300" required autocomplete="off" placeholder="Жишээ нь: 9911 2233, MN…, https://…">
+      <label for="srn">Юу болсон бэ? <small class="sub">(заавал биш)</small></label>
+      <textarea id="srn" name="note" rows="4" maxlength="1000" placeholder="Жишээ нь: «Банкнаас залгаж байна» гээд нэг удаагийн код асуусан">{{ note }}</textarea>
+      <p class="note">Нууц үг, нэг удаагийн код, картын дугаараа бүү бич. Бусад хэрэглэгчид зөвхөн «N хэрэглэгч мэдээлсэн» гэсэн тоогоор харагдана. Тэмдэглэл дэх РД, утас, и-мэйлийг хадгалахаас өмнө нууна.</p>
+      <button class="btn pri wide"{{ ' disabled' if not zl_user }}>{{ icon('flag') }}Илгээх</button>
+    </form>
+  </section>
+{% endif %}
+</div>
+{% endblock %}

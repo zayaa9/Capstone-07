@@ -2,17 +2,20 @@
 {% from "admin/_macros.html" import csrf, del_btn, status with context %}
 {% block title %}Залилангийн дүрэм{% endblock %}
 {% block content %}
-<h1>🛡️ Залилангийн дүрэм</h1>
-<p class="muted">Мессежэд regex таарвал жинг нэмнэ. Нийт жин ≥ 3 → «Залилан байх магадлал өндөр», ≥ 1 → «Сэжигтэй». Том/жижиг үсэг ялгахгүй.</p>
+<h1>🛡️ Залилан шалгах</h1>
+<p class="muted">«Залилан шалгах» (<a href="{{ url_for('zalilan.shield') }}" target="_blank">/zalilan/</a>) мессеж шалгахдаа эдгээр дүрмийг ашиглана.
+Мессежэд regex таарвал жинг нэмнэ. Нийт жин ≥ 3 → «Өндөр эрсдэлтэй», ≥ 1 → «Сэжигтэй». Том/жижиг үсэг ялгахгүй.
+<b>Төрөл</b> нь хэрэглэгчид харагдах «Одоо юу хийх вэ?» зөвлөмжийг сонгоно. Холбоос, и-мэйл, утас, дансны шалгалт кодонд (<code>zalilan/engine.py</code>).</p>
 <section class="card">
   <table>
-    <tr><th>#</th><th>Regex</th><th>Жин</th><th>Тайлбар</th><th>Төлөв</th><th></th></tr>
+    <tr><th>#</th><th>Regex</th><th>Жин</th><th>Тайлбар</th><th>Төрөл</th><th>Төлөв</th><th></th></tr>
     {% for r in rows %}{% set fid = 'f' ~ r.id %}
     <tr>
       <td><input form="{{ fid }}" type="number" name="sort" value="{{ r.sort }}" style="width:60px"></td>
       <td><input form="{{ fid }}" name="pattern" value="{{ r.pattern }}" class="mono"></td>
       <td><input form="{{ fid }}" type="number" name="weight" value="{{ r.weight }}" style="width:60px"></td>
       <td><input form="{{ fid }}" name="message" value="{{ r.message }}"></td>
+      <td><select form="{{ fid }}" name="typ"><option value="">—</option>{% for k, n in types.items() %}<option value="{{ k }}" {{ 'selected' if r.typ == k }}>{{ n }}</option>{% endfor %}</select></td>
       <td><label class="check"><input form="{{ fid }}" type="checkbox" name="active" {{ 'checked' if r.active }}> идэвхтэй</label></td>
       <td class="actions"><form id="{{ fid }}" method="post" class="inline">{{ csrf() }}<input type="hidden" name="id" value="{{ r.id }}"><button class="btn sm">Хадгалах</button></form>{{ del_btn(url_for('admin.scam_delete', rid=r.id), 'Энэ дүрэм') }}</td>
     </tr>
@@ -22,6 +25,7 @@
       <td><input form="fnew" name="pattern" placeholder="(шинэ regex)" class="mono"></td>
       <td><input form="fnew" type="number" name="weight" value="1" style="width:60px"></td>
       <td><input form="fnew" name="message" placeholder="Хэрэглэгчид харагдах тайлбар"></td>
+      <td><select form="fnew" name="typ"><option value="">—</option>{% for k, n in types.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></td>
       <td></td>
       <td class="actions"><form id="fnew" method="post" class="inline">{{ csrf() }}<input type="hidden" name="active" value="1"><button class="btn sm primary">+ Нэмэх</button></form></td>
     </tr>
@@ -30,8 +34,10 @@
 <form method="post" action="{{ url_for('admin.scam_texts') }}" class="card form">
   {{ csrf() }}
   <div class="row">
-    <div class="f w1"><label>Жишээ мессежүүд <small>(мөр бүр нэг)</small></label><textarea name="examples" rows="6">{{ examples|join('\n') }}</textarea></div>
-    <div class="f w1"><label>«Санаж явах дүрэм» <small>(мөр бүр нэг)</small></label><textarea name="shield" rows="6">{{ shield|join('\n') }}</textarea></div>
+    <div class="f w1"><label>Жишээ товчнууд <small>(мөр бүр: <code>нэр | phone/account/link/qr/message | утга | зохиомол гомдлын тоо</code>; бодит бол сүүлийн хэсгийг хоосон үлдээ)</small></label>
+      <textarea name="examples" rows="6">{{ examples }}</textarea></div>
+    <div class="f w1"><label>Зөвлөгөөний картууд <small>(карт бүр хоосон мөрөөр тусгаарлагдана: 1-р мөр <code>гарчиг | {{ illus|join('/') }}</code>, дараа нь текст эсвэл <code>- </code> жагсаалт)</small></label>
+      <textarea name="tips" rows="14">{{ tips }}</textarea></div>
   </div>
   <div class="form-actions"><button class="btn primary">Хадгалах</button></div>
 </form>

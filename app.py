@@ -12,6 +12,7 @@ load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
 from flask import (Flask, abort, flash, jsonify, redirect, render_template, request, session,
                    url_for)
 
+import advice
 import ai
 import cib_pdf
 import ndsh_pdf
@@ -23,6 +24,7 @@ import auth
 from admin import bp as admin_bp
 from finance import Fin, clamp
 from store import C
+from zalilan import bp as zalilan_bp
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
@@ -31,13 +33,16 @@ if not os.environ.get("SECRET_KEY"):
                        "дахин асаахад session (хэрэглэгчийн uid, админ нэвтрэлт) алга болно.")
 app.permanent_session_lifetime = timedelta(days=180)
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+                  SESSION_COOKIE_SECURE=bool(os.environ.get("RENDER")),  # Render дээр зөвхөн HTTPS
                   MAX_CONTENT_LENGTH=15 * 1024 * 1024)  # ЗМС-ийн PDF
 app.teardown_appcontext(db.close)
 app.register_blueprint(admin_bp)
 app.register_blueprint(auth.bp)
+app.register_blueprint(zalilan_bp)  # «Залилан шалгах» (/zalilan/): тохиргоо доор, «Залилангаас хамгаалах» хэсэгт
 
 for _name, _fn in {"fmt": finance.fmt, "fmtk": finance.fmt_k, "fmts": finance.fmt_s,
-                   "pct": finance.pct, "when": finance.when, "jround": finance.jround}.items():
+                   "pct": finance.pct, "when": finance.when, "jround": finance.jround,
+                   "rich": advice.rich, "safe_url": advice.safe_url}.items():
     app.add_template_filter(_fn, _name)
 
 db.init()
@@ -45,8 +50,8 @@ store.seed_if_empty()
 
 NOTE_KEY = {"index": "home", "consent_page": "consent", "source": "source",
             "profile": "profile", "loans": "loans", "loan_edit": "loans", "plan": "plan", "budget": "budget",
-            "shield": "shield", "chat": "chat", "model": "model", "rules": "rules",
-            "weight": "weight", "weight_ml": "wml"}
+            "shield": "shield", "zalilan.shield": "shield", "chat": "chat", "model": "model", "rules": "rules",
+            "weight": "weight", "weight_ml": "wml", "advice_home": "advice"}
 
 
 # ---------------------------------------------------------------------------
@@ -598,32 +603,69 @@ def budget():
 # Залилангаас хамгаалах
 # ---------------------------------------------------------------------------
 
-@app.route("/shield", methods=["GET", "POST"])
+@app.route("/shield")
 def shield():
-    text, result = "", None
-    ex = request.args.get("ex", type=int)
-    if ex is not None and 0 <= ex < len(C.SCAM_EXAMPLES):
-        text = C.SCAM_EXAMPLES[ex]
-    if request.method == "POST":
-        text = request.form.get("text", "").strip()[:3000]
-    if text:
-        result = finance.check_scam(text)
-    return render_template("shield.html", text=text, r=result, ai_ok=consent().get("ai"))
+    """Хуучин хаяг (зөвлөмжийн «go» холбоос г.м.) → «Залилан шалгах» модуль."""
+    return redirect(url_for("zalilan.shield"))
 
 
-@app.post("/api/ai/scam")
-def api_ai_scam():
-    if not consent().get("ai"):
-        return jsonify(ok=False, text="AI-д зөвшөөрөл өгөөгүй байна.")
-    text = (request.get_json(force=True) or {}).get("text", "").strip()[:3000]
-    if not text:
-        return jsonify(ok=False, text="Мессежээ оруулна уу.")
-    try:
-        out = ai.scam_explain(text)
-        db.insert("ai_reports", uid=uid(), kind="scam", content=out)
-        return jsonify(ok=True, text=out)
-    except ai.AIUnavailable as e:
-        return jsonify(ok=False, text=f"AI шинжилгээ одоогоор боломжгүй ({e}). Дээрх дүрмийн дүгнэлтийг баримтлаарай.")
+def _scam_explain(kind: str, text: str) -> str:
+    """«Залилан шалгах»-ын AI тайлбар: зөвшөөрөлтэй үед л дуудагдана. РД, утас, и-мэйлийг эхлээд нууна."""
+    out = ai.scam_explain(privacy.scrub(text))
+    db.insert("ai_reports", uid=uid(), kind="scam", content=out)
+    return out
+
+
+app.config.update(
+    ZALILAN_USER=lambda: session.get("uid") if session.get("user") else None,
+    ZALILAN_LOGIN_URL="/login",
+    ZALILAN_RULES=finance.scam_rule_tuples,
+    ZALILAN_EXAMPLES=lambda: store.setting("zl_examples"),
+    ZALILAN_TIPS=lambda: store.setting("zl_tips"),
+    ZALILAN_AI_OK=lambda: consent().get("ai"),
+    ZALILAN_EXPLAIN=_scam_explain,
+)
+
+
+# ---------------------------------------------------------------------------
+# Зөвлөгөө: өдрийн зөвлөгөө, гарын авлага, мэдээ (контентыг админ удирдана)
+# ---------------------------------------------------------------------------
+
+def _advice_counts(guides):
+    counts = {}
+    for g in guides.values():
+        counts[g["cat"]] = counts.get(g["cat"], 0) + 1
+    return counts
+
+
+@app.route("/advice")
+def advice_home():
+    tips, guides = store.advice_tips(), store.advice_guides()
+    now = datetime.now(advice.UB)
+    return render_template("advice.html", tip=tips[advice.daily_index(len(tips), now)] if tips else "",
+                           today=now, cats=store.advice_cats(), counts=_advice_counts(guides),
+                           news=store.advice_news())
+
+
+@app.route("/advice/c/<key>")
+def advice_cat(key):
+    cats = store.advice_cats()
+    if key not in cats:
+        abort(404)
+    guides = [g for g in store.advice_guides().values() if g["cat"] == key]
+    return render_template("advice_cat.html", key=key, cat=cats[key], guides=guides)
+
+
+@app.route("/advice/g/<key>")
+def advice_guide(key):
+    g = store.advice_guides().get(key)
+    if not g:
+        abort(404)
+    cats = store.advice_cats()
+    same = [x for x in store.advice_guides().values() if x["cat"] == g["cat"]]
+    i = next((n for n, x in enumerate(same) if x["key"] == key), 0)
+    return render_template("advice_guide.html", g=g, cat=cats.get(g["cat"], {"name": "", "bg": "#E3F5EB", "fg": "#0E6A40"}),
+                           box_titles=advice.BOX_TITLES, nxt=same[i + 1] if i + 1 < len(same) else None)
 
 
 # ---------------------------------------------------------------------------

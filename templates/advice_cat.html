@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_advice.html" import cat_icon, chev %}
+{% block title %}{{ cat.name }} · Зөвлөгөө{% endblock %}
+{% block content %}
+<div class="zv">
+<a class="back" href="{{ url_for('advice_home') }}">← Зөвлөгөө</a>
+<div class="zv-hero" style="background:{{ cat.bg }}"><span class="zv-ti">{{ cat_icon(key, cat.fg) }}</span>
+  <div><h1>{{ cat.name }}</h1>{% if cat.subtitle %}<p>{{ cat.subtitle }}</p>{% endif %}</div></div>
+<div class="zv-gl">
+  {% for g in guides %}
+  <a class="zv-gc" href="{{ url_for('advice_guide', key=g.key) }}"><div><em>{{ g.minutes }} мин унших</em><b>{{ g.title }}</b>{% if g.subtitle %}<span>{{ g.subtitle }}</span>{% endif %}</div>{{ chev() }}</a>
+  {% else %}<p class="sub">Энэ ангилалд гарын авлага алга.</p>{% endfor %}
+</div>
+</div>
+{% endblock %}

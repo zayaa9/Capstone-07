@@ -90,18 +90,20 @@ def when(m):
 # Залилан шалгах
 # ---------------------------------------------------------------------------
 
+def scam_rule_tuples():
+    """Админы «Залилангийн дүрэм» → zalilan.engine-ийн хэлбэр [(regex, жин, тайлбар, төрөл)]."""
+    return [(r["pattern"], int(r["weight"] or 0), r["message"] or "", r.get("typ") or None)
+            for r in store.scam_rules() if r["active"]]
+
+
 def check_scam(text: str):
-    score, why = 0, []
-    for r in store.scam_rules():
-        if not r["active"]:
-            continue
-        try:
-            if re.search(r["pattern"], text or "", re.IGNORECASE):
-                score += int(r["weight"] or 0)
-                why.append(r["message"])
-        except re.error:
-            continue
-    return {"lv": "hi" if score >= 3 else "md" if score >= 1 else "ok", "why": why}
+    """Мессежийг «Залилан шалгах» модулийн хөдөлгүүрээр (админы дүрэм + холбоос, и-мэйлийн шинжилгээ) шалгана.
+    AI туслахын check_scam хэрэгсэл үүнийг ашиглана."""
+    from zalilan import engine
+    r = engine.check_scam(text, scam_rule_tuples())
+    return {"lv": r["lv"], "score": r["score"], "why": r["why"],
+            "types": [t["name"] for t in r["types"]],
+            "links": [{"host": l["host"], "lv": l["lv"]} for l in r["links"]]}
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,157 @@
+{% extends 'zalilan/base.html' %}
+{% block title %}Залилан шалгах{% endblock %}
+{% block body %}
+{% from 'zalilan/_icons.html' import icon %}
+{% from 'zalilan/_scam.html' import illus, gauge, badge, option_card, reason, tip_card, history_item, loading, legend, contact_list %}
+<div class="sc">
+{% if not res %}
+{# ================================================================ 1. НҮҮР #}
+  <header class="sc-hero">
+    <div><h1>Залилан шалгах</h1><p>Сэжигтэй дугаар, данс, холбоос, QR эсвэл мессежийг шалгаад эрсдэлийг нь тодорхой хараарай.</p></div>
+    {{ illus('shield', 92) }}
+  </header>
+
+  <section class="card sc-search">
+    <form method="post" action="{{ url_for('zalilan.shield') }}" id="scform" data-jsqr="{{ url_for('zalilan.static', filename='jsQR.js') }}" enctype="application/x-www-form-urlencoded">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="kind" value="{{ mode if mode in kinds else 'auto' }}" id="sckind">
+      <label for="scq" class="sr-only">Шалгах зүйл</label>
+      <div class="sc-field{{ ' is-msg' if mode == 'message' }}" id="scfield">
+        <span class="sc-field-ic">{{ icon('search') }}</span>
+        <input id="scq" name="q" type="text" autocomplete="off" spellcheck="false" maxlength="2000"
+               placeholder="{{ kinds[mode].ph if mode in kinds and mode != 'message' else 'Дугаар, данс эсвэл холбоос оруулна уу' }}"
+               inputmode="{{ kinds[mode].im if mode in kinds else 'text' }}" value="{{ q if mode != 'message' }}"{{ ' disabled' if mode == 'message' }}>
+        <textarea id="scmsg" name="q" rows="5" maxlength="4000" placeholder="SMS эсвэл чатын текстээ энд буулгана уу"{{ ' disabled' if mode != 'message' }}>{{ q if mode == 'message' }}</textarea>
+        <button class="btn pri sc-go">Шалгах</button>
+      </div>
+      <div class="sc-tools"><button type="button" class="lnk sc-paste" data-paste hidden>{{ icon('clipboard') }}Хуулсан зүйлээ буулгах</button></div>
+      {% if err %}<p class="sc-err" role="alert">{{ icon('alert') }}{{ err }}</p>{% endif %}
+
+      <div class="so-grid" role="group" aria-label="Юуг шалгах вэ">
+        {% for kd in ['phone', 'account', 'link', 'qr'] %}{{ option_card(kd, kinds[kd], mode == kd) }}{% endfor %}
+      </div>
+      <div class="sc-qrbox" id="scqrbox"{{ ' hidden' if mode != 'qr' }}>
+        <div class="sc-qrbtns">
+          <label class="btn sc-pick">{{ icon('image') }}<span>Зургаас сонгох</span>
+            <input type="file" id="scqr" accept="image/*" aria-label="QR зургийг Photos-оос сонгох"></label>
+          <label class="btn sc-pick">{{ icon('camera') }}<span>Камераар авах</span>
+            <input type="file" id="scqrcam" accept="image/*" capture="environment" aria-label="QR-ийг камераар авах"></label>
+        </div>
+        <p class="sc-qrhint" id="scqrhint">{{ icon('info') }}<span>Photos-д хадгалсан QR зураг эсвэл дэлгэцийн зургийг сонгоход автоматаар уншина.</span></p>
+      </div>
+
+      <a class="btn sc-msgbtn{{ ' on' if mode == 'message' }}" href="?k=message" data-kind="message">{{ icon('message') }}Мессеж хуулж шалгах</a>
+    </form>
+    <div class="sc-ex"><small>Жишээгээр туршиж үзэх:</small>
+      <form method="post" action="{{ url_for('zalilan.shield') }}" class="chips sc-exf">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% for lab, kd, val, demo in examples %}<button class="chip btnchip" name="ex" value="{{ loop.index0 }}">{{ lab }}</button>{% endfor %}
+      </form>
+    </div>
+  </section>
+
+  <section class="card sc-legend-card">{{ legend(legend_items) }}</section>
+
+  {{ loading() }}
+
+  <div class="sc-grid">
+    <section class="card">
+      <div class="row"><h2>Сүүлд шалгасан</h2><a class="lnk" href="{{ url_for('zalilan.shield_history') }}">Бүгд {{ icon('chev') }}</a></div>
+      {% if hist %}<ul class="sh-list">{% for h in hist[:4] %}{{ history_item(h, kinds, levels, csrf) }}{% endfor %}</ul>
+      {% else %}<p class="sub">Одоогоор шалгасан зүйл алга. Дээрх талбарт сэжигтэй зүйлээ оруулаад эхлээрэй.</p>{% endif %}
+    </section>
+    <section class="card sc-help">
+      <h2>Яаралтай тусламж</h2>
+      {{ contact_list(contacts, logos) }}
+      <a class="btn sc-report-btn" href="{{ url_for('zalilan.shield_report') }}">{{ icon('flag') }}Залилан мэдээлэх</a>
+    </section>
+  </div>
+
+
+  <section class="card sc-dmg" id="damage">
+    <h2>Хохирол учирсан бол</h2>
+    <p class="sub">Юу болсныг сонгоод доорх алхмуудыг даруй хийгээрэй. Хурдан хөдлөх тусам мөнгөө буцаах боломж нэмэгдэнэ.</p>
+    {% for title, steps in help %}<details class="hstep"><summary>{{ title }}</summary><ol>{% for st in steps %}<li>{{ st }}</li>{% endfor %}</ol></details>{% endfor %}
+  </section>
+
+  <h2 class="section">Зөвлөгөө</h2>
+  <div class="tips" role="list">{% for t in tips %}<div role="listitem">{{ tip_card(t) }}</div>{% endfor %}</div>
+
+{% else %}
+{# ================================================================ 3. ҮР ДҮН #}
+  <a class="sc-back" href="{{ url_for('zalilan.shield') }}">{{ icon('back') }}Дахин шалгах</a>
+  {% set lvl = res.level %}
+  <section class="card sc-result sc-{{ lvl }}" aria-live="polite">
+    <div class="sc-target"><span class="chip">{{ icon(kinds[res.kind].icon) }}{{ res.kind_label }}{% if res.from_qr %} · QR-аас{% endif %}</span>
+      <code>{{ res.display }}</code></div>
+    {% if res.demo %}<p class="sc-demo">{{ icon('info') }}Энэ бол <b>жишээ</b> — гомдлын тоо зохиомол, бодит бүртгэл биш.</p>{% endif %}
+    <div class="sc-verdict">
+      {{ gauge(res.score, lvl, res.label) }}
+      <div class="sc-vtext">
+        {{ badge(lvl, res.label, 'lg') }}
+        <p>{% if lvl == 'danger' %}Залилан байх магадлал өндөр байна. Тайван байж, доорх алхмуудыг хийгээрэй.
+           {% elif lvl == 'warn' %}Зарим сэжигтэй шинж илэрлээ. Шалгалгүйгээр мөнгө шилжүүлэх, код хэлэх хэрэггүй.
+           {% elif res.verified %}Албан ёсны эх сурвалж байна. Гэсэн ч нууц код, нууц үгээ хэнд ч бүү хэл.
+           {% elif res.pending %}Баталгаажсан гомдол алга, гэхдээ {{ res.pending }} хүний мэдээлэл хянагдаж байна. Болгоомжтой байгаарай.
+           {% else %}Бүртгэлд олдсонгүй, илэрхий шинж ч илрээгүй. Гэхдээ энэ нь аюулгүй гэсэн үг биш.{% endif %}</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="sc-grid">
+    <section class="card">
+      <h2>Яагаад?</h2>
+      <ul class="sr-list">{% for r in res.reasons %}{{ reason(r) }}{% endfor %}</ul>
+      {% if res.links and res.kind == 'message' %}<p class="sub sc-links">Мессеж дэх холбоос:
+        {% for l in res.links %}<code>{{ l.base }}</code>{{ badge({'hi': 'danger', 'md': 'warn', 'na': 'none', 'ok': 'safe'}[l.lv], {'hi': 'Аюултай', 'md': 'Сэжигтэй', 'na': 'Танихгүй', 'ok': 'Албан ёсны'}[l.lv], 'sm') }}{% endfor %}</p>{% endif %}
+    </section>
+    <section class="card">
+      <h2>Одоо юу хийх вэ?</h2>
+      <ol class="steps">{% for s in res.steps %}<li>{{ s }}</li>{% endfor %}</ol>
+    </section>
+  </div>
+
+
+  <div class="sc-actions">
+    {% set rk = {'phone': 'phone', 'account': 'account', 'link': 'link'}.get(res.kind, 'link' if res.links else 'other') %}
+    {% set rt = res.target if res.kind in ('phone', 'account', 'link') else (res.links[0].base if res.links else '') %}
+    <a class="btn danger-act" href="{{ url_for('zalilan.shield_report', kind=rk, target=rt) }}">{{ icon('flag') }}Мэдээлэх</a>
+    <button type="button" class="btn" data-open="block-sheet">{{ icon('ban') }}Блоклох</button>
+    <button type="button" class="btn" data-share="{{ share }}">{{ icon('share') }}<span>Хуваалцах</span></button>
+  </div>
+
+  {% if can_ai %}
+  <section class="card sc-ai" id="scai" data-kind="{{ res.kind }}" data-q="{{ q }}" data-url="{{ url_for('zalilan.shield_explain') }}">
+    <div class="row"><h2>{{ icon('spark') }} AI тайлбар</h2></div>
+    <p class="sub">Шалгуулсан текстийг Claude AI руу илгээж, энгийн үгээр тайлбарлуулна. Хувийн мэдээлэл (нэр, данс) байвал эхлээд хасаарай.</p>
+    <button type="button" class="btn" data-explain>{{ icon('spark') }}Энгийнээр тайлбарлуулах</button>
+    <div class="sc-ai-out" aria-live="polite" hidden></div>
+  </section>
+  {% elif ai_hint %}
+  <form method="post" action="{{ url_for('consent_ai_on') }}" class="note sc-ai-hint">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ url_for('zalilan.shield') }}">
+    AI-аар энгийнээр тайлбарлуулах бол <button class="lnk">AI ашиглахыг зөвшөөрөх</button>. Зөвшөөрөөгүй ч дээрх дүгнэлт бүрэн хүчинтэй.
+  </form>
+  {% endif %}
+
+  <details class="card slg-more">
+    <summary>{{ icon('info') }}Хариуг хэрхэн ойлгох вэ?</summary>
+    {{ legend(legend_items, true) }}
+  </details>
+
+  {% if lvl == 'danger' %}
+  <section class="card" id="help">
+    <h2>Хохирол учирсан бол</h2>
+    {% for title, steps in help %}<details class="hstep"><summary>{{ title }}</summary><ol>{% for st in steps %}<li>{{ st }}</li>{% endfor %}</ol></details>{% endfor %}
+    {{ contact_list(contacts, logos) }}
+  </section>
+  {% endif %}
+
+  <dialog class="sheet" id="block-sheet" aria-labelledby="bs-t">
+    <div class="sheet-h"><h2 id="bs-t">Хэрхэн блоклох вэ</h2><button type="button" class="round sm" data-close aria-label="Хаах">{{ icon('x') }}</button></div>
+    <p class="sub">Вэб апп утсан дээрх дугаарыг шууд блоклож чадахгүй тул доорх алхмаар өөрөө блоклоорой.</p>
+    {% for dev, steps in block %}<h3>{{ dev }}</h3><ol class="steps">{% for s in steps %}<li>{{ s }}</li>{% endfor %}</ol>{% endfor %}
+  </dialog>
+{% endif %}
+</div>
+{% endblock %}

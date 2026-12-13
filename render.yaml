@@ -1,0 +1,24 @@
+# Render Blueprint: New → Blueprint → энэ репог сонгоход үйлчилгээ автоматаар үүснэ.
+# Нууц утгуудыг (sync: false) Render-ийн Dashboard дээр оруулна — энд хэзээ ч бичихгүй.
+services:
+  - type: web
+    name: tentsver
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --preload --workers 2 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT
+    healthCheckPath: /login
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13"
+      - key: PYTHONUTF8
+        value: "1"
+      - key: DATABASE_URL      # Supabase Session pooler URI (заавал — хоосон бол өгөгдөл deploy бүрт устна)
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ANTHROPIC_API_KEY # хоосон бол AI функцээс бусад нь ажиллана
+        sync: false

@@ -1,0 +1,28 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf with context %}
+{% block title %}{{ form.get('title') or 'Шинэ гарын авлага' }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('admin.advice_admin') }}">← Зөвлөгөө</a>{% if key %} · <a href="{{ url_for('advice_guide', key=key) }}" target="_blank">Апп дээр харах ↗</a>{% endif %}</p>
+<h1>📄 {{ form.get('title') or 'Шинэ гарын авлага' }}</h1>
+<form method="post" class="card form">
+  {{ csrf() }}
+  <div class="row">
+    <div class="f w1"><label>Түлхүүр <small>(a-z, 0-9, _)</small></label>
+      {% if key %}<input value="{{ key }}" disabled class="mono">{% else %}<input name="key" value="{{ form.get('key', '') }}" class="mono" required pattern="[a-z0-9_]{2,40}">{% endif %}</div>
+    <div class="f w1"><label>Ангилал</label><select name="cat">{% for k, c in cats.items() %}<option value="{{ k }}" {{ 'selected' if form.get('cat') == k }}>{{ c.name }}</option>{% endfor %}</select></div>
+    <div class="f"><label>Унших минут</label><input type="number" name="read_minutes" min="1" value="{{ form.get('read_minutes', 3) }}" style="width:90px"></div>
+    <div class="f"><label>Эрэмбэ</label><input type="number" name="sort" value="{{ form.get('sort', 0) }}" style="width:90px"></div>
+  </div>
+  <div class="f"><label>Гарчиг</label><input name="title" value="{{ form.get('title', '') }}" required></div>
+  <div class="f"><label>Дэд гарчиг</label><input name="subtitle" value="{{ form.get('subtitle', '') }}"></div>
+  <div class="f"><label>Агуулга <small>— блок бүрийг хоосон мөрөөр тусгаарла:
+    энгийн догол мөр · <code>## Дэд гарчиг</code> · <code>- жагсаалт</code> · <code>1. дугаартай жагсаалт</code> ·
+    <code>&gt; Жишээ: …</code> · <code>&gt; Зөвлөгөө: …</code> · <code>&gt; Анхаар: …</code> · <code>| хүснэгт | (1-р мөр толгой) |</code>.
+    Тодруулах бол <code>&lt;b&gt;…&lt;/b&gt;</code>; бусад HTML ажиллахгүй.</small></label>
+    <textarea name="body" rows="24" class="mono">{{ form.get('body', '') }}</textarea></div>
+  <div class="f"><label>Дэлгэрэнгүй унших холбоос <small>(мөр бүр: <code>гарчиг | https://…</code>)</small></label>
+    <textarea name="links" rows="4">{{ form.get('links', '') }}</textarea></div>
+  <label class="check"><input type="checkbox" name="active" {{ 'checked' if form.get('active') }}> Идэвхтэй (апп дээр харагдана)</label>
+  <div class="form-actions"><button class="btn primary">Хадгалах</button></div>
+</form>
+{% endblock %}

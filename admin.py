@@ -7,6 +7,8 @@ import secrets
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 
+import advice
+import content
 import db
 import store
 
@@ -16,6 +18,7 @@ KEY_RE = re.compile(r"^[a-z0-9_]{2,40}$")
 USER_TABLES = {
     "profiles": "Хэрэглэгчийн профайл", "loans": "Зээлүүд", "expenses": "Зарлага", "chats": "AI чат",
     "advisor_requests": "Зөвлөхийн хүсэлт", "ai_reports": "AI тайлбар",
+    "scam_reports": "Залилангийн мэдээлэл", "scam_checks": "Залилан шалгалтын түүх",
 }
 
 
@@ -104,7 +107,9 @@ def dashboard():
     counts = {t: db.count(t) for t in USER_TABLES}
     n_users = db.count("users")
     content = {"Зээлийн төрөл": db.count("loan_types"), "Жишээ хэрэглэгч": db.count("samples"),
-               "Залилангийн дүрэм": db.count("scam_rules"), "Зөвлөмжийн дүрэм": db.count("rec_rules")}
+               "Залилангийн дүрэм": db.count("scam_rules"), "Зөвлөмжийн дүрэм": db.count("rec_rules"),
+               "Өдрийн зөвлөгөө": db.count("advice_tips"), "Гарын авлага": db.count("advice_guides"),
+               "Мэдээ": db.count("advice_news")}
     types = db.query("SELECT type, COUNT(*) AS n, SUM(bal) AS bal FROM loans GROUP BY type ORDER BY n DESC")
     sources = db.query("SELECT source, COUNT(*) AS n FROM profiles GROUP BY source ORDER BY n DESC")
     requests_ = db.recent("advisor_requests", 8)
@@ -201,6 +206,50 @@ def sample_delete(key):
 # Залилангийн дүрэм
 # ---------------------------------------------------------------------------
 
+ZL_KINDS = ("phone", "account", "link", "qr", "message")
+ZL_ILLUS = ("shield", "magnifier", "bank", "otp", "link", "lock")
+
+
+def zl_examples_text(rows):
+    return "\n".join(f"{n} | {k} | {v} | {'' if d is None else d}" for n, k, v, d in rows)
+
+
+def zl_examples_parse(text):
+    """'нэр | төрөл | утга | зохиомол гомдлын тоо (хоосон бол бодит)' мөрүүд."""
+    out = []
+    for i, l in enumerate([x for x in text.splitlines() if x.strip()], 1):
+        p = [x.strip() for x in l.split("|")]
+        if len(p) < 4 or p[1] not in ZL_KINDS or not p[2] or (p[-1] and not p[-1].isdigit()):
+            raise ValueError(f"Жишээ: {i}-р мөр «нэр | {'/'.join(ZL_KINDS)} | утга | тоо эсвэл хоосон» хэлбэртэй байх ёстой.")
+        out.append([p[0], p[1], " | ".join(p[2:-1]), int(p[-1]) if p[-1] else None])
+    return out
+
+
+def zl_tips_text(tips):
+    out = []
+    for t in tips:
+        body = "\n".join(f"- {x}" for x in t["items"]) if t.get("items") else t.get("text", "")
+        out.append(f"{t['title']} | {t.get('illus', 'shield')}\n{body}")
+    return "\n\n".join(out)
+
+
+def zl_tips_parse(text):
+    """Карт бүр хоосон мөрөөр тусгаарлагдана: 1-р мөр 'гарчиг | дүрс', дараа нь текст эсвэл '- ' жагсаалт."""
+    out = []
+    for i, chunk in enumerate(re.split(r"\n\s*\n", text.replace("\r\n", "\n").strip()), 1):
+        ls = [x.strip() for x in chunk.splitlines() if x.strip()]
+        if len(ls) < 2:
+            raise ValueError(f"Зөвлөгөөний {i}-р карт: гарчиг ба текст хэрэгтэй.")
+        title, _, illus = ls[0].partition("|")
+        t = {"title": title.strip(), "illus": illus.strip() if illus.strip() in ZL_ILLUS else "shield"}
+        if all(x.startswith("- ") for x in ls[1:]):
+            t["items"] = [x[2:].strip() for x in ls[1:]]
+        else:
+            t["text"] = " ".join(ls[1:])
+        out.append(t)
+    return out
+
+
 @bp.route("/scam", methods=["GET", "POST"])
 @login_required
 def scam():
@@ -213,8 +262,10 @@ def scam():
         except re.error as e:
             flash(f"Regex буруу байна: {e}")
             return redirect(url_for("admin.scam"))
+        typ = request.form.get("typ", "")
         fields = {"pattern": pattern, "weight": to_int("weight", 1), "message": request.form.get("message", "").strip(),
-                  "sort": to_int("sort"), "active": 1 if request.form.get("active") else 0}
+                  "sort": to_int("sort"), "active": 1 if request.form.get("active") else 0,
+                  "typ": typ if typ in content.SCAM_TYPES else None}
         rid = to_int("id")
         if rid:
             db.update("scam_rules", rid, **fields)
@@ -222,7 +273,9 @@ def scam():
             db.insert("scam_rules", **fields)
         return done("Дүрэм хадгалагдлаа.", "admin.scam")
     return render_template("admin/scam.html", rows=db.query("SELECT * FROM scam_rules ORDER BY sort, id"),
-                           examples=store.setting("scam_examples"), shield=store.setting("shield_rules"))
+                           types=content.SCAM_TYPES, illus=ZL_ILLUS,
+                           examples=zl_examples_text(store.setting("zl_examples") or []),
+                           tips=zl_tips_text(store.setting("zl_tips") or []))
 
 
 @bp.post("/scam/<int:rid>/delete")
@@ -235,9 +288,127 @@ def scam_delete(rid):
 @bp.post("/scam/texts")
 @login_required
 def scam_texts():
-    store.save_setting("scam_examples", lines("examples"))
-    store.save_setting("shield_rules", lines("shield"))
+    try:
+        ex, tips = zl_examples_parse(request.form.get("examples", "")), zl_tips_parse(request.form.get("tips", ""))
+    except ValueError as e:
+        flash(str(e))
+        return redirect(url_for("admin.scam"))
+    store.save_setting("zl_examples", ex)
+    store.save_setting("zl_tips", tips)
     return done("Хадгалагдлаа.", "admin.scam")
+
+
+# ---------------------------------------------------------------------------
+# Зөвлөгөө: өдрийн зөвлөгөө, ангилал, мэдээ, гарын авлага
+# ---------------------------------------------------------------------------
+
+COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+
+@bp.route("/advice", methods=["GET", "POST"])
+@login_required
+def advice_admin():
+    if request.method == "POST":
+        what = request.form.get("what")
+        if what == "tips":
+            db.query("DELETE FROM advice_tips")
+            for i, t in enumerate(lines("tips")):
+                db.insert("advice_tips", text=t, sort=i, active=1)
+            return done("Өдрийн зөвлөгөө хадгалагдлаа.", "admin.advice_admin")
+        if what == "cat":
+            key = request.form.get("key", "").strip()
+            if not KEY_RE.match(key) or not request.form.get("name", "").strip():
+                flash("Ангиллын түлхүүр (a-z, 0-9, _) ба нэр хэрэгтэй.")
+                return redirect(url_for("admin.advice_admin"))
+            bg, fg = request.form.get("tile_bg", ""), request.form.get("tile_fg", "")
+            store.save_advice_cat(key, {"name": request.form["name"].strip(), "subtitle": request.form.get("subtitle", "").strip(),
+                                        "tile_bg": bg if COLOR_RE.match(bg) else None,
+                                        "tile_fg": fg if COLOR_RE.match(fg) else None}, to_int("sort"))
+            return done("Ангилал хадгалагдлаа.", "admin.advice_admin")
+        if what == "news":
+            fields = {"label": request.form.get("label", "").strip(), "title": request.form.get("title", "").strip(),
+                      "summary": request.form.get("summary", "").strip(), "url": advice.safe_url(request.form.get("url", "")),
+                      "source": request.form.get("source", "").strip(), "sort": to_int("sort"),
+                      "active": 1 if request.form.get("active") else 0}
+            if not fields["title"]:
+                flash("Мэдээний гарчиг хэрэгтэй.")
+                return redirect(url_for("admin.advice_admin"))
+            nid = to_int("id")
+            if nid:
+                db.update("advice_news", nid, **fields)
+            else:
+                db.insert("advice_news", **fields)
+            return done("Мэдээ хадгалагдлаа.", "admin.advice_admin")
+        abort(400)
+    tips = [r["text"] for r in db.query("SELECT text FROM advice_tips ORDER BY sort, id")]
+    return render_template("admin/advice.html", tips=tips, cats=store.advice_cats(),
+                           guides=store.advice_guides(active_only=False),
+                           news=db.query("SELECT * FROM advice_news ORDER BY sort, id"))
+
+
+@bp.post("/advice/cat/<key>/delete")
+@login_required
+def advice_cat_delete(key):
+    if db.count("advice_guides", "WHERE cat = ?", (key,)):
+        flash("Энэ ангилалд гарын авлага байна. Эхлээд тэдгээрийг өөр ангилал руу шилжүүлнэ үү.")
+        return redirect(url_for("admin.advice_admin"))
+    db.delete("advice_cats", key, "key")
+    return done("Ангилал устгагдлаа.", "admin.advice_admin")
+
+
+@bp.post("/advice/news/<int:nid>/delete")
+@login_required
+def advice_news_delete(nid):
+    db.delete("advice_news", nid)
+    return done("Мэдээ устгагдлаа.", "admin.advice_admin")
+
+
+@bp.route("/advice/guide/new", methods=["GET", "POST"], defaults={"key": None})
+@bp.route("/advice/guide/<key>", methods=["GET", "POST"])
+@login_required
+def advice_guide_edit(key):
+    guides = store.advice_guides(active_only=False)
+    g = guides.get(key) if key else None
+    if key and not g:
+        abort(404)
+    cats = store.advice_cats()
+    if request.method == "POST":
+        new_key = key or request.form.get("key", "").strip()
+        err = None
+        if not KEY_RE.match(new_key or ""):
+            err = "Түлхүүр 2–40 тэмдэгт (a-z, 0-9, _) байна."
+        elif not key and new_key in guides:
+            err = "Ийм түлхүүртэй гарын авлага бий."
+        elif request.form.get("cat") not in cats:
+            err = "Ангиллаа сонгоно уу."
+        elif not request.form.get("title", "").strip():
+            err = "Гарчиг хэрэгтэй."
+        blocks = advice.from_text(request.form.get("body", ""))
+        if not err and not blocks:
+            err = "Агуулга хоосон байна."
+        if err:
+            flash(err)
+            return render_template("admin/advice_guide.html", g=None if not key else g, key=key, cats=cats,
+                                   form=request.form)
+        store.save_advice_guide(new_key, {
+            "cat": request.form["cat"], "title": request.form["title"].strip(),
+            "subtitle": request.form.get("subtitle", "").strip(), "read_minutes": max(1, to_int("read_minutes", 3)),
+            "blocks": blocks, "links": advice.links_from_text(request.form.get("links", "")),
+            "active": 1 if request.form.get("active") else 0},
+            to_int("sort", len(guides)))
+        return done("Гарын авлага хадгалагдлаа.", "admin.advice_guide_edit", key=new_key)
+    form = {"key": key or "", "cat": g["cat"] if g else next(iter(cats), ""), "title": g["title"] if g else "",
+            "subtitle": g["subtitle"] if g else "", "read_minutes": g["minutes"] if g else 3,
+            "sort": g["sort"] if g else len(guides), "active": g["active"] if g else True,
+            "body": advice.to_text(g["blocks"]) if g else "", "links": advice.links_to_text(g["links"]) if g else ""}
+    return render_template("admin/advice_guide.html", g=g, key=key, cats=cats, form=form)
+
+
+@bp.post("/advice/guide/<key>/delete")
+@login_required
+def advice_guide_delete(key):
+    db.delete("advice_guides", key, "key")
+    return done("Гарын авлага устгагдлаа.", "admin.advice_admin")
 
 
 # ---------------------------------------------------------------------------

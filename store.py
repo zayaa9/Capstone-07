@@ -8,8 +8,8 @@ import db
 DEFAULT_SETTINGS = {
     "expense_classes": seed.EXPENSE_CLASSES,
     "expense_template": seed.EXPENSE_TEMPLATE,
-    "scam_examples": seed.SCAM_EXAMPLES,
-    "shield_rules": seed.SHIELD_RULES,
+    "zl_examples": seed.ZL_EXAMPLES,
+    "zl_tips": seed.ZL_TIPS,
     "limits": seed.LIMITS,
     "consent": seed.CONSENT,
     "hotlines": seed.HOTLINES,
@@ -51,6 +51,48 @@ def save_rec_rule(key, r):
               steps="\n".join(r.get("steps") or []), go=r.get("go") or "")
 
 
+def save_advice_cat(key, c, sort=0):
+    db.upsert("advice_cats", "key", key=key, name=c["name"], subtitle=c.get("subtitle", ""),
+              tile_bg=c.get("tile_bg") or "#E3F5EB", tile_fg=c.get("tile_fg") or "#0E6A40", sort=sort)
+
+
+def save_advice_guide(key, g, sort=0):
+    db.upsert("advice_guides", "key", key=key, cat=g.get("category") or g.get("cat") or "", title=g["title"],
+              subtitle=g.get("subtitle", ""), read_minutes=int(g.get("read_minutes") or 3),
+              blocks=db.dumps(g.get("blocks") or []), links=db.dumps(g.get("links") or []),
+              sort=sort, active=int(g.get("active", 1)))
+
+
+def seed_advice():
+    """«Зөвлөгөө» цэсний анхны контент (хүснэгт бүр хоосон үед)."""
+    A = seed.ADVICE
+    if not db.count("advice_tips"):
+        for i, t in enumerate(A["daily_tips"]):
+            db.insert("advice_tips", text=t, sort=i, active=1)
+    if not db.count("advice_cats"):
+        for i, c in enumerate(A["categories"]):
+            save_advice_cat(c["id"], c, i)
+    if not db.count("advice_guides"):
+        for i, g in enumerate(A["guides"]):
+            save_advice_guide(g["id"], g, i)
+    if not db.count("advice_news"):
+        for i, n in enumerate(A["news"]):
+            db.insert("advice_news", label=n.get("date_or_label", ""), title=n["title"], summary=n.get("summary", ""),
+                      url=n.get("url", ""), source=n.get("source", ""), sort=i, active=1)
+
+
+def seed_scam_rules():
+    """Залилангийн дүрэм: хоосон бол «Залилан шалгах» модулийн дүрмээр дүүргэнэ.
+    Хуучин (/shield) seed-ийн дүрмийг админ огт засаагүй бол шинэ, өргөн дүрмээр солино."""
+    rows = db.query("SELECT pattern FROM scam_rules")
+    if rows and {r["pattern"] for r in rows} <= seed.OLD_SCAM_PATTERNS and len(rows) == len(seed.OLD_SCAM_PATTERNS):
+        db.query("DELETE FROM scam_rules")
+        rows = []
+    if not rows:
+        for i, (pattern, weight, msg, typ) in enumerate(seed.SCAM_RULES):
+            db.insert("scam_rules", pattern=pattern, weight=weight, message=msg, typ=typ, sort=i, active=1)
+
+
 def save_setting(key, value):
     db.upsert("settings", "key", key=key, value=db.dumps(value))
     invalidate()
@@ -79,9 +121,8 @@ def seed_if_empty():
             if row and not (row.get("steps") or "").strip():
                 save_rec_rule(k, {"cat": row["cat"], "pri": row["pri"], "cond": row["cond"], "active": row["active"],
                                   "steps": r.get("steps"), "go": r.get("go")})
-    if not db.count("scam_rules"):
-        for i, (pattern, weight, msg) in enumerate(seed.SCAM_RULES):
-            db.insert("scam_rules", pattern=pattern, weight=weight, message=msg, sort=i, active=1)
+    seed_scam_rules()
+    seed_advice()
     have = {r["key"] for r in db.query("SELECT key FROM settings")}
     for k, v in DEFAULT_SETTINGS.items():
         if k not in have:
@@ -147,6 +188,31 @@ def scam_rules():
     return _cached("scam_rules", lambda: db.query("SELECT * FROM scam_rules ORDER BY sort, id"))
 
 
+def advice_tips():
+    return _cached("advice_tips", lambda: [r["text"] for r in db.query(
+        "SELECT text FROM advice_tips WHERE active = 1 ORDER BY sort, id")])
+
+
+def advice_cats():
+    return _cached("advice_cats", lambda: {
+        r["key"]: {"name": r["name"] or r["key"], "subtitle": r["subtitle"] or "", "bg": r["tile_bg"] or "#E3F5EB",
+                   "fg": r["tile_fg"] or "#0E6A40", "sort": r["sort"] or 0}
+        for r in db.query("SELECT * FROM advice_cats ORDER BY sort, key")})
+
+
+def advice_guides(active_only=True):
+    rows = _cached("advice_guides", lambda: {
+        r["key"]: {"key": r["key"], "cat": r["cat"] or "", "title": r["title"] or "", "subtitle": r["subtitle"] or "",
+                   "minutes": r["read_minutes"] or 3, "blocks": db.loads(r["blocks"], []),
+                   "links": db.loads(r["links"], []), "sort": r["sort"] or 0, "active": bool(r["active"])}
+        for r in db.query("SELECT * FROM advice_guides ORDER BY sort, key")})
+    return {k: g for k, g in rows.items() if g["active"]} if active_only else rows
+
+
+def advice_news():
+    return _cached("advice_news", lambda: db.query("SELECT * FROM advice_news WHERE active = 1 ORDER BY sort, id"))
+
+
 def settings():
     def load():
         s = {k: v for k, v in DEFAULT_SETTINGS.items()}
@@ -181,10 +247,6 @@ class _Content:
     def HOTLINES(self): return setting("hotlines")
     @property
     def NOTES(self): return {**seed.NOTES, **(setting("notes") or {})}
-    @property
-    def SCAM_EXAMPLES(self): return setting("scam_examples")
-    @property
-    def SHIELD_RULES(self): return setting("shield_rules")
     @property
     def CHAT_QUESTIONS(self): return setting("chat_questions")
     @property

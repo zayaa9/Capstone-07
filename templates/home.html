@@ -39,7 +39,7 @@
   {% for a in F.alerts()[:3] %}<div class="alert"><span class="dot" style="background:{{ lvc(a.lv) }}"></span><div><b>{{ a.t }}</b></div></div>
   {% else %}<div class="alert"><span class="dot" style="background:var(--ok)"></span><div><b>Онцгой эрсдэл илэрсэнгүй</b></div></div>{% endfor %}
 </div>
-<a class="scamstrip" href="{{ url_for('shield') }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none;color:var(--slate)"><path d="M12 9v4M12 17h.01M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><span>«Зээлийн эрх нээж өгнө» гэвэл залилан. <b>Мессеж шалгах</b></span></a>
+<a class="scamstrip" href="{{ url_for('zalilan.shield') }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none;color:var(--slate)"><path d="M12 9v4M12 17h.01M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><span>«Зээлийн эрх нээж өгнө» гэвэл залилан. <b>Мессеж шалгах</b></span></a>
 
 
 <a class="btn pri" href="{{ url_for('plan') }}">Миний төлөвлөгөөг харах</a>

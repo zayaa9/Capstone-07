@@ -1,0 +1,24 @@
+{# «Зөвлөгөө» цэсний дүрс, блок. Ангиллын түлхүүрт тохирох дүрс байхгүй бол ерөнхий «ном» дүрс. #}
+{% macro cat_icon(key, color) -%}
+{%- set P = {
+  'budget': '<path d="M4 7h16v12H4z"/><path d="M4 11h16M15 15h2"/><path d="M7 7V5h10v2"/>',
+  'loan': '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5c0-1 1-1.6 2.5-1.6s2.5.6 2.5 1.6-1 1.4-2.5 1.5-2.5.6-2.5 1.6 1 1.6 2.5 1.6 2.5-.6 2.5-1.6"/>',
+  'app': '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/><path d="M9.5 9.5 12 7l2.5 2.5M12 7v6"/>',
+  'bnpl': '<path d="M3 5h2l2.2 10h10.6L20 8H7"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
+  'debt': '<path d="M4 18 10 12l4 4 6-8"/><path d="M15 8h5v5"/>',
+  'scam': '<path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/><path d="M12 8v5M12 16h.01"/>',
+} -%}
+<svg viewBox="0 0 24 24" fill="none" stroke="{{ color }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ (P.get(key) or '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21a2 2 0 0 1 2-2h13"/>')|safe }}</svg>
+{%- endmacro %}
+
+{% macro chev() -%}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>{%- endmacro %}
+
+{% macro block(b, box_titles) -%}
+{%- set t, v = b.type, b.value -%}
+{%- if t == 'h' %}<h3>{{ v|rich }}</h3>
+{%- elif t == 'ul' %}<ul>{% for x in v %}<li>{{ x|rich }}</li>{% endfor %}</ul>
+{%- elif t == 'ol' %}<ol>{% for x in v %}<li>{{ x|rich }}</li>{% endfor %}</ol>
+{%- elif t in box_titles %}<div class="zv-box zv-bx-{{ t }}"><b>{{ box_titles[t] }}</b>{{ v|rich }}</div>
+{%- elif t == 'tbl' and v %}<div class="zv-tblw"><table class="zv-tbl"><tr>{% for h in v[0] %}<th>{{ h|rich }}</th>{% endfor %}</tr>{% for r in v[1:] %}<tr>{% for c in r %}<td>{{ c|rich }}</td>{% endfor %}</tr>{% endfor %}</table></div>
+{%- else %}<p>{{ v|rich }}</p>{% endif -%}
+{%- endmacro %}

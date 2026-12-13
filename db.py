@@ -38,8 +38,16 @@ TABLES = [
     ("users", """created_at TEXT NOT NULL, uid TEXT NOT NULL, username TEXT NOT NULL, username_key TEXT,
         password_hash TEXT NOT NULL,
         last_login TEXT, failed INTEGER DEFAULT 0, locked_until TEXT, active INTEGER DEFAULT 1"""),
+    # «Залилан шалгах» (zalilan/): хэрэглэгчийн шалгалтын түүх ба залилангийн мэдээлэл.
+    # target = шалгасан/мэдээлсэн дугаар, данс, домэйн (залилагчийнх), хэрэглэгчийн хувийн мэдээлэл биш.
+    # Мэдээллийн дэлгэцийн зургийг ХАДГАЛАХГҮЙ; note-ийг privacy.scrub()-аар цэвэрлэнэ.
+    ("scam_checks", "created_at TEXT NOT NULL, uid TEXT NOT NULL, kind TEXT, target TEXT, display TEXT, level TEXT, score INTEGER, ts REAL"),
+    ("scam_reports", "created_at TEXT NOT NULL, uid TEXT NOT NULL, kind TEXT, target TEXT, note TEXT, ts REAL"),
     # --- Контент (админ удирдана) ---
-    ("scam_rules", "pattern TEXT NOT NULL, weight INTEGER DEFAULT 1, message TEXT, sort INTEGER DEFAULT 0, active INTEGER DEFAULT 1"),
+    ("scam_rules", "pattern TEXT NOT NULL, weight INTEGER DEFAULT 1, message TEXT, sort INTEGER DEFAULT 0, active INTEGER DEFAULT 1, typ TEXT"),
+    # «Зөвлөгөө» цэс: өдрийн зөвлөгөө, мэдээ
+    ("advice_tips", "text TEXT NOT NULL, sort INTEGER DEFAULT 0, active INTEGER DEFAULT 1"),
+    ("advice_news", "label TEXT, title TEXT NOT NULL, summary TEXT, url TEXT, source TEXT, sort INTEGER DEFAULT 0, active INTEGER DEFAULT 1"),
 ]
 
 KEYED_TABLES = [
@@ -53,12 +61,19 @@ KEYED_TABLES = [
     ("segments", "key", "name TEXT, description TEXT, sort INTEGER DEFAULT 0"),
     ("rec_rules", "key", "cat TEXT, pri INTEGER, cond TEXT, active INTEGER DEFAULT 1, steps TEXT, go TEXT"),
     ("settings", "key", "value TEXT"),
+    # «Зөвлөгөө» цэс: гарын авлагын ангилал ба гарын авлага (blocks, links = JSON)
+    ("advice_cats", "key", "name TEXT, subtitle TEXT, tile_bg TEXT, tile_fg TEXT, sort INTEGER DEFAULT 0"),
+    ("advice_guides", "key", """cat TEXT, title TEXT, subtitle TEXT, read_minutes INTEGER DEFAULT 3,
+        blocks TEXT, links TEXT, sort INTEGER DEFAULT 0, active INTEGER DEFAULT 1"""),
 ]
 
 
 INDEXES = [
     "CREATE UNIQUE INDEX IF NOT EXISTS users_username_key ON users (username_key);",
     "CREATE UNIQUE INDEX IF NOT EXISTS users_uid ON users (uid);",
+    "CREATE INDEX IF NOT EXISTS scam_checks_uid ON scam_checks (uid, id);",
+    "CREATE INDEX IF NOT EXISTS scam_reports_target ON scam_reports (kind, target);",
+    "CREATE UNIQUE INDEX IF NOT EXISTS scam_reports_once ON scam_reports (uid, kind, target);",
 ]
 
 
@@ -174,7 +189,8 @@ def one(sql: str, params=()):
 
 def _existing_columns(c, table):
     if IS_PG:
-        rows = c.execute("SELECT column_name AS name FROM information_schema.columns WHERE table_name = %s",
+        rows = c.execute("SELECT column_name AS name FROM information_schema.columns "
+                         "WHERE table_schema = current_schema() AND table_name = %s",  # Supabase: auth.users-ийг андуурахгүй
                          [table]).fetchall()
         return {r["name"] for r in rows}
     return {r[1] for r in c.execute(f"PRAGMA table_info({table})").fetchall()}
@@ -183,7 +199,7 @@ def _existing_columns(c, table):
 def migrate(c):
     """Хуучин өгөгдлийн санд шинэ баганыг нэмж, хориотой (хувийн) баганын утгыг арилгана."""
     # expenses.name = зарлагын ангиллын нэр («Хоол хүнс»), хүний нэр биш → шалгалтаас хасна
-    user_tables = ({n for n, _ in TABLES} | {"profiles"}) - {"expenses", "scam_rules"}
+    user_tables = ({n for n, _ in TABLES} | {"profiles"}) - {"expenses", "scam_rules", "advice_tips", "advice_news"}
     for name, *rest in TABLES + KEYED_TABLES:
         spec = rest[-1]
         have = _existing_columns(c, name)

@@ -17,11 +17,12 @@
     <div class="sep">Контент</div>
     <a href="{{ url_for('admin.loan_types') }}" class="{{ 'on' if ep == 'admin.loan_types' }}">💳 Зээлийн төрөл</a>
     <a href="{{ url_for('admin.samples') }}" class="{{ 'on' if ep.startswith('admin.sample') }}">👤 Жишээ хэрэглэгч</a>
-    <a href="{{ url_for('admin.scam') }}" class="{{ 'on' if ep == 'admin.scam' }}">🛡️ Залилангийн дүрэм</a>
+    <a href="{{ url_for('admin.scam') }}" class="{{ 'on' if ep == 'admin.scam' }}">🛡️ Залилан шалгах</a>
+    <a href="{{ url_for('admin.advice_admin') }}" class="{{ 'on' if ep.startswith('admin.advice') }}">💡 Зөвлөгөө</a>
     <a href="{{ url_for('admin.rules') }}" class="{{ 'on' if ep == 'admin.rules' }}">🧭 Төрөл ба зөвлөмж</a>
     <a href="{{ url_for('admin.settings') }}" class="{{ 'on' if ep == 'admin.settings' }}">⚙️ Тохиргоо</a>
     <div class="sep">Хэрэглэгчийн өгөгдөл</div>
-    {% for t, label in [('profiles','Профайл'),('loans','Зээлүүд'),('advisor_requests','Зөвлөхийн хүсэлт'),('chats','AI чат'),('ai_reports','AI тайлбар')] %}
+    {% for t, label in [('profiles','Профайл'),('loans','Зээлүүд'),('advisor_requests','Зөвлөхийн хүсэлт'),('chats','AI чат'),('ai_reports','AI тайлбар'),('scam_reports','Залилангийн мэдээлэл')] %}
       <a href="{{ url_for('admin.data', table=t) }}" class="{{ 'on' if ep == 'admin.data' and request.view_args.table == t }}">🗂️ {{ label }}</a>
     {% endfor %}
   </nav>

@@ -20,7 +20,7 @@ USERNAME_RE = re.compile(r"^[A-Za-zА-ЯЁӨҮа-яёөү0-9_.\-]{3,30}$")
 MIN_PASSWORD = 8
 MAX_FAILED = 5
 LOCK_MINUTES = 5
-USER_DATA_TABLES = ("loans", "expenses", "chats", "ai_reports", "advisor_requests")
+USER_DATA_TABLES = ("loans", "expenses", "chats", "ai_reports", "advisor_requests", "scam_checks", "scam_reports")
 _DUMMY_HASH = generate_password_hash(secrets.token_hex(8))
 
 

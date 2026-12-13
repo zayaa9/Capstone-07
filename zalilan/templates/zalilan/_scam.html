@@ -1,0 +1,136 @@
+{# «Залилан шалгах»-ын дахин ашиглах компонентууд. Хэрэглэх: {% from 'zalilan/_scam.html' import gauge, badge, ... %} #}
+{% from 'zalilan/_icons.html' import icon %}
+
+{# ---------------------------------------------------------------- иллюстрац (flat, 3 өнгө: үндсэн, цайвар, тод) #}
+{% macro illus(name, size=96) -%}
+<svg class="sc-illus" width="{{ size }}" height="{{ size }}" viewBox="0 0 120 120" aria-hidden="true">
+{%- if name == 'shield' %}
+  <circle cx="60" cy="62" r="50" class="i-bg"/>
+  <path d="M60 18l34 13v26c0 23-15 37-34 43-19-6-34-20-34-43V31z" class="i-mid"/>
+  <path d="M60 28l25 9.5v19c0 17-11 27.5-25 32-14-4.5-25-15-25-32v-19z" class="i-main"/>
+  <path d="M48 58l8 8 16-17" class="i-stroke"/>
+  <circle cx="98" cy="26" r="4" class="i-mid"/><circle cx="20" cy="40" r="3" class="i-mid"/><circle cx="102" cy="84" r="2.5" class="i-main"/>
+{%- elif name == 'magnifier' %}
+  <circle cx="60" cy="60" r="50" class="i-bg"/>
+  <rect x="28" y="30" width="46" height="58" rx="8" class="i-card"/>
+  <path d="M37 44h28M37 54h20M37 64h24" class="i-line"/>
+  <circle cx="72" cy="68" r="17" class="i-ring"/><path d="M84 80l14 14" class="i-handle"/>
+  <path d="M72 61v8M72 74v.5" class="i-stroke-main"/>
+{%- elif name == 'bank' %}
+  <circle cx="60" cy="60" r="50" class="i-bg"/>
+  <path d="M26 46L60 26l34 20z" class="i-main"/><rect x="28" y="84" width="64" height="8" rx="2" class="i-main"/>
+  <rect x="34" y="50" width="8" height="32" rx="2" class="i-mid"/><rect x="56" y="50" width="8" height="32" rx="2" class="i-mid"/><rect x="78" y="50" width="8" height="32" rx="2" class="i-mid"/>
+  <circle cx="90" cy="34" r="13" class="i-card"/><path d="M84 28l12 12M96 28l-12 12" class="i-stroke-danger"/>
+{%- elif name == 'otp' %}
+  <circle cx="60" cy="60" r="50" class="i-bg"/>
+  <rect x="38" y="20" width="44" height="80" rx="9" class="i-main"/><rect x="43" y="30" width="34" height="56" rx="4" class="i-card"/>
+  <circle cx="51" cy="56" r="3" class="i-main"/><circle cx="60" cy="56" r="3" class="i-main"/><circle cx="69" cy="56" r="3" class="i-main"/>
+  <rect x="78" y="62" width="24" height="20" rx="4" class="i-mid"/><path d="M84 62v-5a6 6 0 0 1 12 0v5" class="i-ring-sm"/>
+{%- elif name == 'link' %}
+  <circle cx="60" cy="60" r="50" class="i-bg"/>
+  <rect x="22" y="48" width="44" height="24" rx="12" class="i-ring"/><rect x="54" y="48" width="44" height="24" rx="12" class="i-ring-main"/>
+  <circle cx="92" cy="30" r="10" class="i-card"/><path d="M88 30l3 3 6-6" class="i-stroke-main"/>
+{%- elif name == 'lock' %}
+  <circle cx="60" cy="60" r="50" class="i-bg"/>
+  <path d="M44 54V42a16 16 0 0 1 32 0v12" class="i-ring"/>
+  <rect x="34" y="52" width="52" height="42" rx="8" class="i-main"/><circle cx="60" cy="70" r="5" class="i-card"/><rect x="58" y="72" width="4" height="10" rx="2" class="i-card"/>
+{%- elif name == 'thanks' %}
+  <circle cx="60" cy="62" r="50" class="i-bg"/>
+  <path d="M60 22l30 11.5v22c0 20-13 32.5-30 38-17-5.5-30-18-30-38v-22z" class="i-main"/>
+  <path d="M60 74s-14-8.5-14-18a7.5 7.5 0 0 1 14-3.5A7.5 7.5 0 0 1 74 56c0 9.5-14 18-14 18z" class="i-card"/>
+  <circle cx="22" cy="30" r="4" class="i-mid"/><circle cx="100" cy="36" r="3" class="i-mid"/><rect x="94" y="80" width="7" height="7" rx="1.5" class="i-mid" transform="rotate(20 97 83)"/><rect x="16" y="78" width="6" height="6" rx="1.5" class="i-main" transform="rotate(-15 19 81)"/>
+{%- else %}{# empty #}
+  <circle cx="60" cy="62" r="50" class="i-bg"/>
+  <rect x="26" y="34" width="52" height="56" rx="8" class="i-card"/>
+  <path d="M36 48h32M36 58h22M36 68h26" class="i-line"/>
+  <circle cx="80" cy="74" r="14" class="i-ring-main"/><path d="M90 84l10 10" class="i-handle"/>
+{%- endif %}
+</svg>
+{%- endmacro %}
+
+{# ---------------------------------------------------------------- эрсдэлийн хагас дугуй хэмжүүр (0–100) #}
+{% macro gauge(score, level, label) -%}
+<div class="sg sg-{{ level }}" role="img" aria-label="Эрсдэлийн оноо {{ score }}/100 — {{ label }}">
+  <svg viewBox="0 0 120 70" width="200" height="117" aria-hidden="true">
+    <path d="M10 62 A50 50 0 0 1 110 62" pathLength="100" fill="none" stroke="#e2e8f0" stroke-width="10" stroke-linecap="round" class="sg-track"/>
+    <path d="M10 62 A50 50 0 0 1 110 62" pathLength="100" fill="none" stroke-width="10" stroke-linecap="round" class="sg-val"
+          stroke-dasharray="{{ [score, 0.5]|max }} 100" data-score="{{ score }}"/>
+  </svg>
+  <b>{{ score }}<small>/100</small></b>
+</div>
+{%- endmacro %}
+
+{# ---------------------------------------------------------------- түвшний badge: өнгө + дүрс + текст #}
+{% macro badge(level, label, size='') -%}
+<span class="sb sb-{{ level }} {{ size }}">{{ icon({'safe': 'check', 'warn': 'alert', 'danger': 'warning', 'none': 'info'}[level]) }}{{ label }}</span>
+{%- endmacro %}
+
+{# ---------------------------------------------------------------- сонголтын карт #}
+{% macro option_card(kind, k, active=false) -%}
+<a class="so{{ ' on' if active }}" href="?k={{ kind }}" data-kind="{{ kind }}" data-ph="{{ k.ph }}" data-im="{{ k.im }}" aria-pressed="{{ 'true' if active else 'false' }}">
+  <span class="so-ic">{{ icon(k.icon) }}</span><span class="so-t">{{ k.label }}</span>
+</a>
+{%- endmacro %}
+
+{# ---------------------------------------------------------------- «Яагаад?» мөр #}
+{% macro reason(r) -%}
+{% set m = {'bad': ('warning', 'danger'), 'warn': ('alert', 'warn'), 'ok': ('check', 'safe'), 'info': ('info', 'info')}[r.k] %}
+<li class="sr sr-{{ m[1] }}"><span class="sr-ic">{{ icon(m[0]) }}</span><span>{{ r.t }}</span></li>
+{%- endmacro %}
+
+{# ---------------------------------------------------------------- зөвлөгөөний карт #}
+{% macro tip_card(t) -%}
+<details class="tip">
+  <summary>{{ illus(t.illus, 64) }}<b>{{ t.title }}</b><span class="tip-more">Дэлгэрэнгүй {{ icon('chev') }}</span></summary>
+  {% if t.get('items') %}<ol>{% for x in t.get('items') %}<li>{{ x }}</li>{% endfor %}</ol>{% else %}<p>{{ t.text }}</p>{% endif %}
+</details>
+{%- endmacro %}
+
+{# ---------------------------------------------------------------- түүхийн мөр (дахин шалгах товч) #}
+{% macro history_item(h, kinds, levels, csrf) -%}
+<li class="sh">
+  <form method="post" action="{{ url_for('zalilan.shield') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="{{ h.kind }}"><input type="hidden" name="q" value="{{ h.target }}">
+    <button class="sh-row" aria-label="{{ h.display }} — дахин шалгах">
+      <span class="so-ic sm">{{ icon(kinds[h.kind].icon if h.kind in kinds else 'search') }}</span>
+      <span class="sh-main"><span class="sh-t">{{ h.display }}</span><small>{{ kinds[h.kind].label if h.kind in kinds else '' }} · {{ zl_ts(h.ts) }}</small></span>
+      {{ badge(h.level, levels[h.level].label, 'sm') }}
+    </button>
+  </form>
+</li>
+{%- endmacro %}
+
+{# ---------------------------------------------------------------- хоосон төлөв #}
+{% macro empty_state(title, text, href=None, cta=None) -%}
+<div class="se">{{ illus('empty', 112) }}<b>{{ title }}</b><p>{{ text }}</p>{% if href %}<a class="btn pri sm" href="{{ href }}">{{ cta }}</a>{% endif %}</div>
+{%- endmacro %}
+
+{# ---------------------------------------------------------------- шалгаж байх үеийн төлөв #}
+{% macro loading() -%}
+<div class="sl" hidden aria-live="polite">
+  <div class="sl-shield">{{ illus('shield', 104) }}<i class="sl-scan"></i></div>
+  <b>Шалгаж байна...</b>
+  <div class="sk"><i class="sk-gauge"></i><i class="sk-line w70"></i><i class="sk-line w90"></i><i class="sk-line w60"></i><i class="sk-line w80"></i></div>
+</div>
+{%- endmacro %}
+
+{# ---------------------------------------------------------------- «Хариуг хэрхэн ойлгох вэ?» өнгөний тайлбар #}
+{% macro legend(items, compact=false) -%}
+<div class="slg{{ ' compact' if compact }}">
+  {% if not compact %}<h2 id="slg-t">Хариуг хэрхэн ойлгох вэ?</h2>{% endif %}
+  <ul class="slg-list" aria-labelledby="slg-t">{% for lv, name, text in items %}
+    <li class="slg-{{ lv }}"><span class="slg-dot">{{ icon({'safe': 'check', 'warn': 'alert', 'danger': 'warning', 'none': 'info'}[lv]) }}</span>
+      <span><b>{{ name }}</b> — {{ text }}</span></li>{% endfor %}
+  </ul>
+</div>
+{%- endmacro %}
+
+{# ---------------------------------------------------------------- яаралтай утас: байгууллагын тэмдэг + дугаар
+   static/logos/<дугаар>.png файл байвал (зөвшөөрөлтэй албан ёсны лого) түүнийг, үгүй бол дүрс тэмдэг харуулна #}
+{% macro contact_list(contacts, logos=none) -%}
+{% set marks = {'102': 'police', '51265666': 'cyber', '70001113': 'cert'} %}
+<ul class="contacts sct">{% for num, tel, who in contacts %}
+  <li><span class="sct-logo sct-{{ marks.get(tel, 'police') }}">{% if logos and logos.get(tel) %}<img src="{{ logos[tel] }}" alt="" width="40" height="40">{% else %}{{ icon(marks.get(tel, 'phone')) }}{% endif %}</span>
+    <a class="tel" href="tel:{{ tel }}" aria-label="{{ num }} руу залгах — {{ who }}">{{ num }}</a><span>{{ who }}</span></li>{% endfor %}
+</ul>
+{%- endmacro %}

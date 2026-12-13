@@ -57,17 +57,6 @@ function chatPage() {
 }
 
 // ---------------- Залилангийн AI тайлбар ----------------
-function scamAI() {
-  const b = $('#scanAI'); if (!b) return;
-  b.addEventListener('click', async () => {
-    const out = $('#scanOut');
-    out.style.display = ''; out.innerHTML = '<span class="spin"></span> AI шинжилж байна';
-    b.disabled = true;
-    try { const r = await postJSON('/api/ai/scam', {text: b.dataset.text}); out.textContent = r.text; }
-    catch (e) { out.textContent = 'Сервертэй холбогдож чадсангүй.'; }
-    b.remove();
-  });
-}
 
 // ---------------- Хуулах ----------------
 function copyText(id, btn) {
@@ -95,6 +84,53 @@ function drawDebtChart() {
     + `<path d="${line(D.sav)}" fill="none" stroke="var(--ok)" stroke-width="2.5"/>`
     + `<path d="${line(D.debt)}" fill="none" stroke="var(--slate)" stroke-width="3"/>`;
 }
-if ($('#chart')) { drawDebtChart(); new ResizeObserver(drawDebtChart).observe($('#chart')); }
+const chartRO = new ResizeObserver(drawDebtChart);
+if ($('#chart')) { drawDebtChart(); chartRO.observe($('#chart')); }
 if ($('#askbar')) chatPage();
-scamAI();
+
+// ---------------- Төлөвлөгөө · Алхам 2: бүтцийн өөрчлөлтийг шууд тооцоолох ----------------
+// Тоонуудыг сервер (finance.cmp48) тооцоод data-*-д өгнө; энд зөвхөн нийлбэрийг шинэчилж, арын хэсэгт хадгална.
+const fmtK = n => {
+  const a = Math.abs(n), sg = n < 0 ? '−' : '';
+  if (a >= 1e6) return sg + (a / 1e6).toFixed(a >= 1e7 ? 1 : 2).replace(/\.?0+$/, '') + ' сая ₮';
+  return sg + Math.floor(a / 1000 + 0.5).toLocaleString('en-US') + ' мян.₮';
+};
+const fmtS = n => (n > 0 ? '+' : '') + fmtK(n);
+function restrPage() {
+  const form = $('#r2form'); if (!form) return;
+  const cards = [...form.querySelectorAll('.rl')];
+  const need = $('#r2need'), gap = +(need?.dataset.gap || 0);
+  function sum() {
+    let n = 0, save = 0, extra = 0;
+    cards.forEach(c => {
+      const on = c.querySelector('input').checked; c.classList.toggle('on', on);
+      if (on) { n++; save += +c.dataset.save; extra += Math.max(+c.dataset.extra, 0); }
+    });
+    $('#r2n').textContent = n;
+    $('#r2save').textContent = '+' + fmtK(save);
+    $('#r2extra').textContent = '+' + fmtK(extra);
+    const cash = +$('#r2cash').dataset.base + save, ce = $('#r2cash');
+    ce.textContent = fmtS(cash); ce.className = 'num ' + (cash < 0 ? 'neg' : 'pos');
+    if (gap > 0 && $('#r2bar')) {
+      $('#r2bar').style.width = Math.min(100, save / gap * 100) + '%';
+      $('#r2cov').textContent = fmtK(Math.min(save, gap));
+      need.classList.toggle('done', save >= gap);
+      $('#r2st').hidden = save < gap;
+    }
+  }
+  let t, ctl;
+  async function save() {
+    ctl?.abort(); ctl = new AbortController();
+    try {
+      const r = await fetch(location.pathname, {method: 'POST', body: new FormData(form), signal: ctl.signal});
+      if (!r.ok) throw 0;
+      const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+      ['#plan-top', '#s3', '#letterBox'].forEach(id => { const a = $(id), b = doc.querySelector(id); if (a && b) a.innerHTML = b.innerHTML; });
+      chartRO.disconnect(); if ($('#chart')) { drawDebtChart(); chartRO.observe($('#chart')); }
+      toast('Төлөвлөгөө шинэчлэгдлээ');
+    } catch (e) { if (e?.name !== 'AbortError') form.submit(); }
+  }
+  form.addEventListener('change', () => { sum(); clearTimeout(t); t = setTimeout(save, 450); });
+  sum();
+}
+restrPage();

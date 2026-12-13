@@ -1,0 +1,17 @@
+{# «Залилан шалгах» хуудсууд аппын үндсэн загвар (зүүн цэс, баруун самбар)-ын дотор харагдана.
+   zalilan.css-ийн дүрэм бүр .zl дотор хязгаарлагдсан тул аппын бусад хэсэгт нөлөөлөхгүй. #}
+{% extends "base.html" %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('zalilan.static', filename='zalilan.css') }}">{% endblock %}
+{% block content %}
+{% from 'zalilan/_icons.html' import icon %}
+<div class="zl">
+<header class="zl-top">
+  <a class="zl-brand" href="{{ url_for('zalilan.shield') }}"><span class="zl-logo">{{ icon('shield') }}</span>Залилан шалгах</a>
+  <span class="zl-top-r">
+    <a class="round" href="{{ url_for('zalilan.shield_history') }}" aria-label="Шалгалтын түүх" title="Шалгалтын түүх">{{ icon('history') }}</a>
+  </span>
+</header>
+{% block body %}{% endblock %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('zalilan.static', filename='zalilan.js') }}"></script>{% endblock %}
